@@ -40,16 +40,7 @@
                 android:value="Continuously listens to the accelerometer for a chop gesture to toggle the flashlight." />
         </service>
 
-        <!-- Auto-starts Roger after phone reboot/restart -->
-        <receiver
-            android:name=".BootReceiver"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-                <!-- Auto-starts Roger after any phone reboot/restart/update -->
+        <!-- Auto-starts Roger after any phone reboot/restart/update -->
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"
@@ -62,7 +53,6 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-
 
     </application>
 </manifest>
