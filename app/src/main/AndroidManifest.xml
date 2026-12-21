@@ -1,24 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Camera & Flashlight hardware permissions -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="true" />
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="true" />
-
-    <!-- Haptic feedback when flashlight toggles -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- Foreground service permissions for Android 14 / 15 / 16 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-
-    <!-- Notification permission for Android 13+ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Battery optimization exemption & Keep CPU awake briefly for gesture -->
+    <!-- Keep CPU awake on lock screen & auto-start on reboot -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="true"
@@ -35,7 +30,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Foreground Service keeping the accelerometer alive -->
         <service
             android:name=".ShakeService"
             android:enabled="true"
@@ -45,6 +39,17 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Continuously listens to the accelerometer for a chop gesture to toggle the flashlight." />
         </service>
+
+        <!-- Auto-starts Roger after phone reboot/restart -->
+        <receiver
+            android:name=".BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 </manifest>
