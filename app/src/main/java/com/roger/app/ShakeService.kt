@@ -1,8 +1,10 @@
 package com.roger.app
 
 import android.app.*
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -23,10 +25,12 @@ class ShakeService : Service(), SensorEventListener {
     private var cameraId: String? = null
     private var isTorchOn = false
 
+    private var wakeLock: PowerManager.WakeLock? = null
+
     private var lastShakeTime: Long = 0
     private var lastToggleTime: Long = 0
     private var shakeCount = 0
-    private var sensitivityThreshold = 6.5f // Much easier default!
+    private var sensitivityThreshold = 6.5f
     private var vibrationEnabled = true
 
     private val torchCallback = object : CameraManager.TorchCallback() {
@@ -37,16 +41,35 @@ class ShakeService : Service(), SensorEventListener {
         }
     }
 
+    // Re-register sensor when screen turns off so Android doesn't freeze it
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                accelerometer?.let {
+                    sensorManager.unregisterListener(this@ShakeService)
+                    sensorManager.registerListener(this@ShakeService, it, SensorManager.SENSOR_DELAY_UI)
+                }
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
         startForegroundServiceCompat()
+
+        // Keep CPU slightly awake so the accelerometer works reliably on lock screen
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Roger::ShakeWakeLock")
+        wakeLock?.acquire()
 
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         accelerometer?.let {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
         }
+
+        registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
 
         cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
         try {
@@ -60,6 +83,8 @@ class ShakeService : Service(), SensorEventListener {
         }
 
         loadSensitivity()
+        getSharedPreferences("RogerPrefs", Context.MODE_PRIVATE)
+            .edit().putBoolean("service_enabled", true).apply()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -67,6 +92,8 @@ class ShakeService : Service(), SensorEventListener {
             "ACTION_UPDATE_SENSITIVITY" -> loadSensitivity()
             "ACTION_TEST_TOGGLE" -> toggleFlashlight()
             "ACTION_STOP_SERVICE" -> {
+                getSharedPreferences("RogerPrefs", Context.MODE_PRIVATE)
+                    .edit().putBoolean("service_enabled", false).apply()
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -194,7 +221,13 @@ class ShakeService : Service(), SensorEventListener {
         super.onDestroy()
         sensorManager.unregisterListener(this)
         try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: Exception) {}
+        try {
             cameraManager.unregisterTorchCallback(torchCallback)
+        } catch (_: Exception) {}
+        try {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
         } catch (_: Exception) {}
     }
 
