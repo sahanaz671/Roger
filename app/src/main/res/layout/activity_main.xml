@@ -3,6 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="#050A05"
     android:fillViewport="true">
 
     <LinearLayout
@@ -11,129 +12,228 @@
         android:orientation="vertical"
         android:padding="20dp">
 
-        <!-- Header -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Roger 🥕"
-            android:textSize="32sp"
-            android:textStyle="bold"
-            android:layout_marginTop="12dp"/>
-
-        <TextView
-            android:id="@+id/tvStatus"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="● STOPPED"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="20dp"/>
-
-        <!-- Main Controls Card -->
-        <com.google.android.material.card.MaterialCardView
+        <!-- 3D Carrot Terminal Header -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="2dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="8dp"
             android:layout_marginBottom="16dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
+            <TextView
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <Button
-                    android:id="@+id/btnToggleService"
-                    android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:text="Start Roger"
-                    android:textSize="16sp"
-                    android:layout_marginBottom="10dp"/>
-
-                <Button
-                    android:id="@+id/btnTestTorch"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:text="Test Flashlight Now"
-                    android:layout_marginBottom="10dp"/>
-
-                <Button
-                    android:id="@+id/btnBatteryOpt"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:text="Allow Unrestricted Battery"/>
-
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Sensitivity Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="2dp"
-            android:layout_marginBottom="16dp">
+                android:text="🥕"
+                android:textSize="48sp"
+                android:shadowColor="#00FF41"
+                android:shadowDx="0"
+                android:shadowDy="0"
+                android:shadowRadius="18"
+                android:layout_marginEnd="14dp" />
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/tvSensitivity"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Shake Force: 6.5 (Lower = Easier)"
-                    android:textSize="15sp"
+                    android:text="ROGER // v2.0"
+                    android:fontFamily="monospace"
+                    android:textColor="#00FF41"
+                    android:textSize="26sp"
                     android:textStyle="bold"
-                    android:layout_marginBottom="12dp"/>
+                    android:letterSpacing="0.08"
+                    android:shadowColor="#00FF41"
+                    android:shadowRadius="10" />
 
-                <SeekBar
-                    android:id="@+id/seekSensitivity"
-                    android:layout_width="match_parent"
+                <TextView
+                    android:id="@+id/tvStatus"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:max="12"
-                    android:progress="3"/>
+                    android:text="[STATUS: OFFLINE]"
+                    android:fontFamily="monospace"
+                    android:textColor="#00B830"
+                    android:textSize="13sp"
+                    android:layout_marginTop="2dp" />
 
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
 
-        <!-- Preferences Card -->
-        <com.google.android.material.card.MaterialCardView
+        <!-- Nmap-style System Readout Terminal Box -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="2dp">
+            android:orientation="vertical"
+            android:background="@drawable/terminal_card"
+            android:padding="14dp"
+            android:layout_marginBottom="16dp">
 
-            <LinearLayout
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="$ ./roger --status --daemon"
+                android:fontFamily="monospace"
+                android:textColor="#00FF41"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="6dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="> SENSOR_HUB : LINEAR_ACCEL [READY]\n> GESTURE    : X-AXIS CHOP x2 [ARMED]\n> BOOT_HOOK  : DIRECT_BOOT [ENABLED]"
+                android:fontFamily="monospace"
+                android:textColor="#7CFF9B"
+                android:textSize="11sp"
+                android:lineSpacingExtra="4dp" />
+
+        </LinearLayout>
+
+        <!-- Command Controls Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/terminal_card"
+            android:padding="16dp"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="// CONTROL_MODULES"
+                android:fontFamily="monospace"
+                android:textColor="#00B830"
+                android:textSize="11sp"
+                android:layout_marginBottom="10dp" />
+
+            <Button
+                android:id="@+id/btnToggleService"
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:text="[ START DAEMON ]"
+                android:fontFamily="monospace"
+                android:textColor="#050A05"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:backgroundTint="#00FF41"
+                app:cornerRadius="4dp"
+                android:layout_marginBottom="10dp" />
+
+            <Button
+                android:id="@+id/btnTestTorch"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="> EXEC TEST_TORCH"
+                android:fontFamily="monospace"
+                android:textColor="#00FF41"
+                app:strokeColor="#00FF41"
+                app:strokeWidth="1dp"
+                app:cornerRadius="4dp"
+                android:layout_marginBottom="10dp" />
+
+            <Button
+                android:id="@+id/btnBatteryOpt"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="> BYPASS_BATTERY_LIMIT"
+                android:fontFamily="monospace"
+                android:textColor="#7CFF9B"
+                app:strokeColor="#008F11"
+                app:strokeWidth="1dp"
+                app:cornerRadius="4dp" />
+
+        </LinearLayout>
+
+        <!-- Sensitivity Calibration Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/terminal_card"
+            android:padding="16dp"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="// KINETIC_CALIBRATION"
+                android:fontFamily="monospace"
+                android:textColor="#00B830"
+                android:textSize="11sp"
+                android:layout_marginBottom="6dp" />
+
+            <TextView
+                android:id="@+id/tvSensitivity"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="FORCE_THRESHOLD: 6.5 (LOWER = EASIER)"
+                android:fontFamily="monospace"
+                android:textColor="#00FF41"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="12dp" />
+
+            <SeekBar
+                android:id="@+id/seekSensitivity"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:max="12"
+                android:progress="3"
+                android:progressTint="#00FF41"
+                android:thumbTint="#00FF41"
+                android:progressBackgroundTint="#1B3B1B" />
 
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/switchVibration"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Vibrate on Toggle"
-                    android:textSize="16sp"
-                    android:checked="true"
-                    android:layout_marginBottom="8dp"/>
+        </LinearLayout>
 
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/switchHideIcon"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Hide App Icon (Open via notification)"
-                    android:textSize="16sp"/>
+        <!-- System Toggles Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/terminal_card"
+            android:padding="16dp">
 
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="// SYSTEM_FLAGS"
+                android:fontFamily="monospace"
+                android:textColor="#00B830"
+                android:textSize="11sp"
+                android:layout_marginBottom="8dp" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchVibration"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="HAPTIC_FEEDBACK"
+                android:fontFamily="monospace"
+                android:textColor="#00FF41"
+                android:textSize="14sp"
+                android:checked="true"
+                app:thumbTint="#00FF41"
+                app:trackTint="#1B3B1B"
+                android:layout_marginBottom="6dp" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchHideIcon"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="STEALTH_MODE (HIDE ICON)"
+                android:fontFamily="monospace"
+                android:textColor="#00FF41"
+                android:textSize="14sp"
+                app:thumbTint="#00FF41"
+                app:trackTint="#1B3B1B" />
+
+        </LinearLayout>
 
     </LinearLayout>
 </ScrollView>
