@@ -15,7 +15,7 @@ import android.hardware.camera2.CameraManager
 import android.os.*
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import kotlin.math.sqrt
+import kotlin.math.abs
 
 class ShakeService : Service(), SensorEventListener {
 
@@ -29,9 +29,11 @@ class ShakeService : Service(), SensorEventListener {
 
     private var wakeLock: PowerManager.WakeLock? = null
 
-    private var lastShakeTime: Long = 0
+    // Motorola Chop-Chop (X-axis Left <-> Right) state
+    private var lastChopTime: Long = 0
     private var lastToggleTime: Long = 0
-    private var shakeCount = 0
+    private var chopCount = 0
+    private var lastChopDirection = 0 // -1 = Left, +1 = Right
     private var sensitivityThreshold = 6.5f
     private var vibrationEnabled = true
 
@@ -43,10 +45,11 @@ class ShakeService : Service(), SensorEventListener {
         }
     }
 
-    // Re-register sensor & refresh wake lock when screen turns off
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF ||
+                intent?.action == Intent.ACTION_USER_PRESENT
+            ) {
                 ensureWakeLock()
                 registerMotionSensor()
             }
@@ -61,7 +64,6 @@ class ShakeService : Service(), SensorEventListener {
         ensureWakeLock()
 
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        // Prefer TYPE_LINEAR_ACCELERATION (runs on always-on sensor hub on most phones)
         val linear = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
         if (linear != null) {
             motionSensor = linear
@@ -72,7 +74,11 @@ class ShakeService : Service(), SensorEventListener {
         }
         registerMotionSensor()
 
-        registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        registerReceiver(screenReceiver, filter)
 
         cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
         try {
@@ -107,7 +113,6 @@ class ShakeService : Service(), SensorEventListener {
     private fun registerMotionSensor() {
         motionSensor?.let { sensor ->
             sensorManager.unregisterListener(this)
-            // maxReportLatencyUs = 0 forces immediate delivery without sleeping/batching
             sensorManager.registerListener(
                 this,
                 sensor,
@@ -153,8 +158,8 @@ class ShakeService : Service(), SensorEventListener {
         )
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Roger Active")
-            .setContentText("Tap here to open settings • Shake twice for light")
+            .setContentTitle("Roger Active (v2.0)")
+            .setContentText("Chop Left ↔ Right twice for flashlight")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setOngoing(true)
             .setContentIntent(openPendingIntent)
@@ -179,7 +184,7 @@ class ShakeService : Service(), SensorEventListener {
             "Roger Background Service",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Keeps the shake-to-flashlight sensor active in the background."
+            description = "Keeps the chop-to-flashlight sensor active in the background."
         }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(channel)
@@ -188,31 +193,39 @@ class ShakeService : Service(), SensorEventListener {
     override fun onSensorChanged(event: SensorEvent?) {
         if (event == null) return
 
+        // X-axis = Left <-> Right (Motorola Chop-Chop)
         val x = event.values[0]
         val y = event.values[1]
         val z = event.values[2]
 
-        val rawMagnitude = sqrt((x * x + y * y + z * z).toDouble()).toFloat()
-        val acceleration = if (isLinearAccel) {
-            rawMagnitude
-        } else {
-            rawMagnitude - SensorManager.GRAVITY_EARTH
-        }
-
         val now = System.currentTimeMillis()
-        if (now - lastToggleTime < 650) return
+        // Shorter 450ms cooldown so you can toggle ON and OFF rapidly
+        if (now - lastToggleTime < 450) return
 
-        if (acceleration > sensitivityThreshold) {
-            if (now - lastShakeTime > 550) {
-                shakeCount = 0
-            }
-            if (now - lastShakeTime > 90) {
-                shakeCount++
-                lastShakeTime = now
+        // Check that sideways (X) force is stronger than up/down (Y) and forward/back (Z)
+        val absX = abs(x)
+        val isDominantChop = absX > sensitivityThreshold && absX > abs(y) * 0.8f && absX > abs(z) * 0.8f
+
+        if (isDominantChop) {
+            val currentDirection = if (x > 0) 1 else -1
+
+            // Reset if too much time passed between chops
+            if (now - lastChopTime > 600) {
+                chopCount = 0
+                lastChopDirection = 0
             }
 
-            if (shakeCount >= 2) {
-                shakeCount = 0
+            // Count opposite-direction snaps (Left -> Right -> Left)
+            if (currentDirection != lastChopDirection && now - lastChopTime > 80) {
+                chopCount++
+                lastChopDirection = currentDirection
+                lastChopTime = now
+            }
+
+            // 2 opposite snaps = 1 crisp double-chop!
+            if (chopCount >= 2) {
+                chopCount = 0
+                lastChopDirection = 0
                 lastToggleTime = now
                 toggleFlashlight()
             }
