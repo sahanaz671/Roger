@@ -20,7 +20,9 @@ import kotlin.math.sqrt
 class ShakeService : Service(), SensorEventListener {
 
     private lateinit var sensorManager: SensorManager
-    private var accelerometer: Sensor? = null
+    private var motionSensor: Sensor? = null
+    private var isLinearAccel = false
+
     private lateinit var cameraManager: CameraManager
     private var cameraId: String? = null
     private var isTorchOn = false
@@ -41,14 +43,12 @@ class ShakeService : Service(), SensorEventListener {
         }
     }
 
-    // Re-register sensor when screen turns off so Android doesn't freeze it
+    // Re-register sensor & refresh wake lock when screen turns off
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
-                accelerometer?.let {
-                    sensorManager.unregisterListener(this@ShakeService)
-                    sensorManager.registerListener(this@ShakeService, it, SensorManager.SENSOR_DELAY_UI)
-                }
+                ensureWakeLock()
+                registerMotionSensor()
             }
         }
     }
@@ -58,16 +58,19 @@ class ShakeService : Service(), SensorEventListener {
         createNotificationChannel()
         startForegroundServiceCompat()
 
-        // Keep CPU slightly awake so the accelerometer works reliably on lock screen
-        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Roger::ShakeWakeLock")
-        wakeLock?.acquire()
+        ensureWakeLock()
 
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        accelerometer?.let {
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
+        // Prefer TYPE_LINEAR_ACCELERATION (runs on always-on sensor hub on most phones)
+        val linear = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+        if (linear != null) {
+            motionSensor = linear
+            isLinearAccel = true
+        } else {
+            motionSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            isLinearAccel = false
         }
+        registerMotionSensor()
 
         registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
 
@@ -85,6 +88,33 @@ class ShakeService : Service(), SensorEventListener {
         loadSensitivity()
         getSharedPreferences("RogerPrefs", Context.MODE_PRIVATE)
             .edit().putBoolean("service_enabled", true).apply()
+    }
+
+    private fun ensureWakeLock() {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (wakeLock == null) {
+            wakeLock = powerManager.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "Roger::ShakeWakeLock"
+            )
+            wakeLock?.setReferenceCounted(false)
+        }
+        if (wakeLock?.isHeld == false) {
+            wakeLock?.acquire()
+        }
+    }
+
+    private fun registerMotionSensor() {
+        motionSensor?.let { sensor ->
+            sensorManager.unregisterListener(this)
+            // maxReportLatencyUs = 0 forces immediate delivery without sleeping/batching
+            sensorManager.registerListener(
+                this,
+                sensor,
+                SensorManager.SENSOR_DELAY_GAME,
+                0
+            )
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -156,15 +186,20 @@ class ShakeService : Service(), SensorEventListener {
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
-        if (event?.sensor?.type != Sensor.TYPE_ACCELEROMETER) return
+        if (event == null) return
 
         val x = event.values[0]
         val y = event.values[1]
         val z = event.values[2]
 
-        val acceleration = sqrt((x * x + y * y + z * z).toDouble()).toFloat() - SensorManager.GRAVITY_EARTH
-        val now = System.currentTimeMillis()
+        val rawMagnitude = sqrt((x * x + y * y + z * z).toDouble()).toFloat()
+        val acceleration = if (isLinearAccel) {
+            rawMagnitude
+        } else {
+            rawMagnitude - SensorManager.GRAVITY_EARTH
+        }
 
+        val now = System.currentTimeMillis()
         if (now - lastToggleTime < 650) return
 
         if (acceleration > sensitivityThreshold) {
