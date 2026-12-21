@@ -28,6 +28,16 @@ class ShakeService : Service(), SensorEventListener {
     private var isTorchOn = false
 
     private var wakeLock: PowerManager.WakeLock? = null
+    private val heartbeatHandler = Handler(Looper.getMainLooper())
+
+    // Heartbeat: gently refreshes wake lock & sensor every 15s so the phone never sleeps it
+    private val heartbeatRunnable = object : Runnable {
+        override fun run() {
+            ensureWakeLock()
+            registerMotionSensor()
+            heartbeatHandler.postDelayed(this, 15_000L)
+        }
+    }
 
     // Motorola Chop-Chop (X-axis Left <-> Right) state
     private var lastChopTime: Long = 0
@@ -74,6 +84,9 @@ class ShakeService : Service(), SensorEventListener {
         }
         registerMotionSensor()
 
+        // Start the 15-second keep-alive heartbeat
+        heartbeatHandler.postDelayed(heartbeatRunnable, 15_000L)
+
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
@@ -106,7 +119,7 @@ class ShakeService : Service(), SensorEventListener {
             wakeLock?.setReferenceCounted(false)
         }
         if (wakeLock?.isHeld == false) {
-            wakeLock?.acquire()
+            wakeLock?.acquire(10 * 60 * 1000L) // 10 min rolling lease refreshed by heartbeat
         }
     }
 
@@ -199,30 +212,25 @@ class ShakeService : Service(), SensorEventListener {
         val z = event.values[2]
 
         val now = System.currentTimeMillis()
-        // Shorter 450ms cooldown so you can toggle ON and OFF rapidly
         if (now - lastToggleTime < 450) return
 
-        // Check that sideways (X) force is stronger than up/down (Y) and forward/back (Z)
         val absX = abs(x)
         val isDominantChop = absX > sensitivityThreshold && absX > abs(y) * 0.8f && absX > abs(z) * 0.8f
 
         if (isDominantChop) {
             val currentDirection = if (x > 0) 1 else -1
 
-            // Reset if too much time passed between chops
             if (now - lastChopTime > 600) {
                 chopCount = 0
                 lastChopDirection = 0
             }
 
-            // Count opposite-direction snaps (Left -> Right -> Left)
             if (currentDirection != lastChopDirection && now - lastChopTime > 80) {
                 chopCount++
                 lastChopDirection = currentDirection
                 lastChopTime = now
             }
 
-            // 2 opposite snaps = 1 crisp double-chop!
             if (chopCount >= 2) {
                 chopCount = 0
                 lastChopDirection = 0
@@ -267,6 +275,7 @@ class ShakeService : Service(), SensorEventListener {
 
     override fun onDestroy() {
         super.onDestroy()
+        heartbeatHandler.removeCallbacks(heartbeatRunnable)
         sensorManager.unregisterListener(this)
         try {
             unregisterReceiver(screenReceiver)
