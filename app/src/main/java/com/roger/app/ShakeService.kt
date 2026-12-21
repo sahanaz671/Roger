@@ -26,7 +26,8 @@ class ShakeService : Service(), SensorEventListener {
     private var lastShakeTime: Long = 0
     private var lastToggleTime: Long = 0
     private var shakeCount = 0
-    private var sensitivityThreshold = 15.0f
+    private var sensitivityThreshold = 6.5f // Much easier default!
+    private var vibrationEnabled = true
 
     private val torchCallback = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(id: String, enabled: Boolean) {
@@ -44,7 +45,7 @@ class ShakeService : Service(), SensorEventListener {
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         accelerometer?.let {
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
         }
 
         cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -62,18 +63,21 @@ class ShakeService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == "ACTION_UPDATE_SENSITIVITY") {
-            loadSensitivity()
-        } else if (intent?.action == "ACTION_STOP_SERVICE") {
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            "ACTION_UPDATE_SENSITIVITY" -> loadSensitivity()
+            "ACTION_TEST_TOGGLE" -> toggleFlashlight()
+            "ACTION_STOP_SERVICE" -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
         return START_STICKY
     }
 
     private fun loadSensitivity() {
         val prefs = getSharedPreferences("RogerPrefs", Context.MODE_PRIVATE)
-        sensitivityThreshold = prefs.getFloat("sensitivity", 15.0f)
+        sensitivityThreshold = prefs.getFloat("sensitivity", 6.5f)
+        vibrationEnabled = prefs.getBoolean("vibration_enabled", true)
     }
 
     private fun startForegroundServiceCompat() {
@@ -84,14 +88,16 @@ class ShakeService : Service(), SensorEventListener {
             this, 0, stopIntent, PendingIntent.FLAG_IMMUTABLE
         )
 
-        val openIntent = Intent(this, MainActivity::class.java)
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
         val openPendingIntent = PendingIntent.getActivity(
             this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE
         )
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Roger Active")
-            .setContentText("Chop/shake twice to toggle flashlight")
+            .setContentText("Tap here to open settings • Shake twice for light")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setOngoing(true)
             .setContentIntent(openPendingIntent)
@@ -132,13 +138,13 @@ class ShakeService : Service(), SensorEventListener {
         val acceleration = sqrt((x * x + y * y + z * z).toDouble()).toFloat() - SensorManager.GRAVITY_EARTH
         val now = System.currentTimeMillis()
 
-        if (now - lastToggleTime < 800) return
+        if (now - lastToggleTime < 650) return
 
         if (acceleration > sensitivityThreshold) {
-            if (now - lastShakeTime > 500) {
+            if (now - lastShakeTime > 550) {
                 shakeCount = 0
             }
-            if (now - lastShakeTime > 120) {
+            if (now - lastShakeTime > 90) {
                 shakeCount++
                 lastShakeTime = now
             }
@@ -157,13 +163,15 @@ class ShakeService : Service(), SensorEventListener {
             val newState = !isTorchOn
             cameraManager.setTorchMode(id, newState)
             isTorchOn = newState
-            vibratePhone()
+            vibratePhone(newState)
         } catch (e: Exception) {
             Log.e("Roger", "Failed to toggle flashlight: ${e.message}")
         }
     }
 
-    private fun vibratePhone() {
+    private fun vibratePhone(turnedOn: Boolean) {
+        if (!vibrationEnabled) return
+
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val vibratorManager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
             vibratorManager.defaultVibrator
@@ -171,7 +179,13 @@ class ShakeService : Service(), SensorEventListener {
             @Suppress("DEPRECATION")
             getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
-        vibrator.vibrate(VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE))
+
+        if (turnedOn) {
+            val pattern = longArrayOf(0, 80, 60, 120)
+            vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
+        } else {
+            vibrator.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
